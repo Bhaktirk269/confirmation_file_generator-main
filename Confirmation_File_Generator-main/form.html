@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Generate Confirmation PDF</title>
+  <style>
+    body { font-family: Arial, sans-serif; padding: 20px; }
+    input, select, button, textarea { margin: 5px 0; display: block; width: 100%; }
+    .cushion-group { border: 1px solid #ccc; padding: 10px; margin-bottom: 15px; }
+  </style>
+</head>
+<body>
+  <h2>Generate Confirmation PDF</h2>
+  <form id="pdfForm">
+    <label>Customer Name</label><input name="customer_name" required>
+    <label>Order ID</label><input name="order_id" required>
+    <label>Email</label><input name="email" type="email" required>
+    <label>Shipping Address (one per line)</label><textarea name="shipping_address" required></textarea>
+    <label>Billing Address (one per line)</label><textarea name="billing_address" required></textarea>
+
+    <h3>Cushions</h3>
+    <div id="cushionsContainer"></div>
+    <button type="button" onclick="addCushion()">Add Cushion</button>
+
+    <br><button type="submit">Generate PDF</button>
+  </form>
+
+  <script>
+    let cushionIndex = 0;
+
+    function addCushion() {
+      const container = document.getElementById("cushionsContainer");
+      const div = document.createElement("div");
+      div.className = "cushion-group";
+      div.innerHTML = `
+        <label>Cushion Name</label><input name="cushion_name_${cushionIndex}" required>
+        <label>Shape</label>
+        <select name="shape_${cushionIndex}" required>
+          <option value="rectangle">Rectangle</option>
+          <option value="trapezoid">Trapezoid</option>
+        </select>
+        <label>Length</label><input type="number" step="any" name="length_${cushionIndex}">
+        <label>Width</label><input type="number" step="any" name="width_${cushionIndex}">
+        <label>Thickness</label><input type="number" step="any" name="thickness_${cushionIndex}">
+        <label>Fill</label><input name="fill_${cushionIndex}">
+        <label>Fabric</label><input name="fabric_${cushionIndex}">
+        <label>Zipper Position</label><input name="zipper_${cushionIndex}">
+        <label>Piping</label><input name="piping_${cushionIndex}">
+        <label>Ties</label><input name="ties_${cushionIndex}">
+        <label>Quantity</label><input type="number" name="quantity_${cushionIndex}" value="1">
+      `;
+      container.appendChild(div);
+      cushionIndex++;
+    }
+
+    document.getElementById("pdfForm").addEventListener("submit", async function(e) {
+      e.preventDefault();
+      const formData = new FormData(this);
+      const cushions = [];
+      for (let i = 0; i < cushionIndex; i++) {
+        const cushion = {
+          cushion_name: formData.get(`cushion_name_${i}`),
+          shape: formData.get(`shape_${i}`),
+          length: parseFloat(formData.get(`length_${i}`) || 0),
+          width: parseFloat(formData.get(`width_${i}`) || 0),
+          thickness: parseFloat(formData.get(`thickness_${i}`) || 0),
+          fill: formData.get(`fill_${i}`),
+          fabric: formData.get(`fabric_${i}`),
+          zipper: formData.get(`zipper_${i}`),
+          piping: formData.get(`piping_${i}`),
+          ties: formData.get(`ties_${i}`),
+          quantity: parseInt(formData.get(`quantity_${i}`) || 1)
+        };
+        cushions.push(cushion);
+      }
+
+      const payload = {
+        customer_name: formData.get("customer_name"),
+        order_id: formData.get("order_id"),
+        email: formData.get("email"),
+        shipping_address: formData.get("shipping_address").split("\n"),
+        billing_address: formData.get("billing_address").split("\n"),
+        cushions: cushions
+      };
+
+      const response = await fetch("/generate-confirmation", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+
+      const result = await response.json();
+      if (result.pdf_link) {
+        window.open(result.pdf_link, "_blank");
+      } else {
+        alert("Error: " + JSON.stringify(result));
+      }
+    });
+
+    addCushion(); // initialize with one cushion form
+  </script>
+</body>
+</html>
+
+
